@@ -845,5 +845,183 @@ sync();
 (()=>{const previousShow=show;show=function(stage){previousShow(stage);if(!state.started||!['French','Spanish'].includes($('lang').value)||['independent','assessment'].includes($('mode').value))return;const id=stage===0&&state.max<1?'draft':stage===2?'revision':null;if(id)requestAnimationFrame(()=>{if(state.stage===stage){scanGrammar(id);syncMirror(id);}});};
 
 for(const id of ['draft','revision']){const box=$(id+'Grammar'),b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Check my writing now';b.style.marginTop='8px';b.addEventListener('click',()=>{clearTimeout(grammarTimer);if(grammarEditable(id)&&!composing)scanGrammar(id,true);});box.append(b);}
-const cue=()=>{for(const id of ['draft','revision']){const el=$(id);if($('lang').value==='Chinese'){el.setAttribute('inputmode','text');el.placeholder='Type Chinese characters using your Pinyin keyboard (拼音输入法)…';}}};$('lang').addEventListener('change',cue);$('start').addEventListener('click',cue);cue();})();
-</script></body></html>
+const keyboardGuidance={French:'Type in French. Use the accent buttons when needed.',Spanish:'Type in Spanish. Use the accent and ñ buttons when needed.',Chinese:'Type Chinese characters using your Pinyin or Chinese input keyboard (拼音输入法).',Japanese:'Type in Japanese using your Japanese input keyboard (IME).',Korean:'Type in Korean using your Hangul keyboard.'};
+const cue=()=>{const language=$('lang').value;for(const id of ['draft','revision']){const el=$(id);el.setAttribute('inputmode','text');el.placeholder=keyboardGuidance[language]||'Write in your selected course language.';}};
+$('lang').addEventListener('change',cue);$('lang').addEventListener('input',cue);$('start').addEventListener('click',cue);$('reset').addEventListener('click',()=>queueMicrotask(cue));cue();})();
+</script>
+<script id="french-feedback-enhancement">
+/* Writing Lab — French feedback extension. Load AFTER existing scripts.
+   Local only; no external services, automatic corrections or student data export. */
+(() => {
+  'use strict';
+  const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae');
+  const lower = s => s.normalize('NFC').toLowerCase();
+  const accents = new Map();
+  // Curated unambiguous classroom vocabulary. Avoid a/à, ou/où, du/dû,
+  // sur/sûr, etc. unless the surrounding grammar disambiguates them.
+  const words = `
+    élève élèves école écoles écolier écolière écoliers écolières étudiant étudiante étudiants étudiantes
+    étudier étudie étudies étudions étudiez étudient étudié étudiée étudiés étudiées
+    écouter écoute écoutes écoutons écoutez écoutent écouté écoutée écoutés écoutées
+    écrire écris écrit écrivons écrivez écrivent écriture écritures
+    être êtes été étais était étions étiez étaient étés
+    français française françaises américain américaine américains américaines
+    coréen coréenne coréens coréennes québécois québécoise québécoises
+    garçon garçons leçon leçons prénom prénoms âge âges âgé âgée âgés âgées
+    père pères mère mères frère frères sœur sœurs grand-père grand-mère grands-pères grands-mères
+    préféré préférée préférés préférées préférer préfère préfères préférons préférez préfèrent
+    détester déteste détestes détestons détestez détestent détesté détestée
+    activité activités matière matières récréation récréations mathématiques géographie éducation
+    lycée lycées collège collèges bibliothèque bibliothèques éléphant éléphants
+    cinéma cinémas théâtre théâtres musée musées café cafés crêpe crêpes pâtisserie pâtisseries
+    déjeuner déjeuners dîner dîners goûter goûters gâteau gâteaux pâté pâtés
+    légume légumes céréale céréales épinard épinards pêche pêches pêcheur pêcheurs
+    boisson boissons délicieuse délicieux épicé épicée épicés épicées salé salée salés salées
+    sucré sucrée sucrés sucrées fraîche fraîches fraîcheur
+    très déjà après bientôt plutôt là-bas évidemment réellement généralement également
+    intéressant intéressante intéressants intéressantes sérieuse sérieux sérieuses
+    agréable agréables désagréable désagréables généreux généreuse généreuses
+    créatif créative créatifs créatives drôle drôles fatigué fatiguée fatigués fatiguées
+    occupé occupée occupés occupées énervé énervée énervés énervées fâché fâchée fâchés fâchées
+    désolé désolée désolés désolées enchanté enchantée enchantés enchantées
+    désirer désire désires désirons désirez désirent décider décide décides décidons décidez décident
+    répéter répète répètes répétons répétez répètent répondre répond réponds répondons répondez répondent
+    préparer prépare prépares préparons préparez préparent présenté présentée présenter présente présentes présentons présentez présentent
+    acheter achète achètes achètent célébrer célèbre célèbres célébrons célébrez célèbrent
+    espérer espère espères espérons espérez espèrent réfléchir réfléchis réfléchit réfléchissons réfléchissez réfléchissent
+    réussir réussis réussit réussissons réussissez réussissent réussirais réussissait
+    améliorer améliore améliores améliorons améliorez améliorent 
+    médicament médicaments médecin médecins hôpital hôpitaux santé blessé blessée blessés blessées
+    fièvre fièvres tête têtes épaule épaules genou genoux énergie énergies équilibré équilibrée équilibrés équilibrées
+    élire élection élections bénévole bénévoles bénévolat responsabilité responsabilités communauté communautés
+    ménage ménages ménager ménagère ménagères ménagers débarrasser débarrasse débarrasses débarrassons débarrassez débarrassent
+    écologique écologiques environnemental environnementale environnementaux électricité électrique électriques
+    hôtel hôtels aéroport aéroports métro métros vélo vélos marché marchés
+    arrêt arrêts arrêter arrête arrêtes arrêtons arrêtez arrêtent
+    côté côtés près auprès derrière entrée entrées étage étages numéro numéros
+    itinéraire itinéraires réservation réservations réserver réserve réserves réservons réservez réservent
+    départ départs arrivée arrivées arrivée arrivé arrivés arrivées passé passée passés passées
+    été hiver automne printemps février décembre août année années journée journées matinée matinées soirée soirées
+    événement événements évènement évènements fête fêtes fêter fêtez fêtent Noël
+    première premières deuxième deuxièmes troisième troisièmes quatrième quatrièmes cinquième cinquièmes
+    manière manières problème problèmes thème thèmes système systèmes expérience expériences
+    différence différences différent différente différents différentes même mêmes
+    nécessaire nécessaires possibilité possibilités liberté libertés égalité égalités société sociétés
+    vérité vérités réalité réalités difficulté difficultés qualité qualités quantité quantités
+    prénom prénoms nationalité nationalités identité identités personnalité personnalités
+    université universités faculté facultés diplôme diplômes élaboration rédaction révision
+    compréhension expression répétition répétitions conversation écoute écoutez vidéo vidéos téléphone téléphones
+    ordinateur ordinateurs écran écrans électronique électroniques caméra caméras photographie photographies
+    équipe équipes compétition compétitions entraînement entraînements entraîné entraînée
+    équitation natation randonnée randonnées patinage plongée plongées
+    musique musicale musicales chanson chansons série séries émission émissions
+    résumé résumés résumé résumé rédaction écrite écrites écrits
+    cœur cœurs œuf œufs œuvre œuvres
+    États-Unis Amérique Asie Québec Montréal Brésil Pérou Sénégal
+    deuxième événement
+  `.trim().split(/\s+/u);
+  // Real words / proper names and accepted spellings that make a bare-word rule unsafe.
+  const ambiguous = new Set(`a ou du sur mur sale sales paté pate pates taches tache gene genes cote cotes traite traites traitees traitée loue loues murs cote cotes coteau marche marches peche peches jeune jeunes tache taches foret forets gene genes des de la le les ne ete etes etait etais etaient etre meme memes pres arrivee arrivees arrive arrives passe passes presente presentes presentez presentons presentee presentes reserve reserves reservee reservees arrete arretes arret arrets aout diner diners gouter gouters entrainement entrainements entraine entrainee entrainees entraines fraiche fraiches fraicheur noel quebec montreal perou senegal bresil etats-unis`.split(/\s+/));
+  // Some of the above (e.g. été, même) are checked with context below instead.
+  for (const word of words) {
+    const w = lower(word), k = fold(w);
+    if (w === k || ambiguous.has(k) || !/^[\p{L}\p{M}]+$/u.test(w)) continue;
+    if (!accents.has(k)) accents.set(k, new Set());
+    accents.get(k).add(w);
+  }
+  const typos = new Set('bonjor bonjourr bonsoire mercie beacoup beaucoups baucoup toujour toujous aujourdhui aujourdui maintenent maintnant parceque parcque pourqoi pourquois apelle apelles appellee appellez-vouss francias francaisess etudientt etudien etudiente univercité biblioteque bibliotheqe mathematiquees famile fammille frerees souer soeurr enfents enfent garconne chouettee musqiue restarant restaurent cinemma cinèma interressant interressante inteligent inteligente sympatique sympatiques sympatik diferent diferante dificile dificiles personagee vacanses vacancees voyaje voyagee aujourdhi dejeunéé'.split(/\s+/));
+  const B = String.raw`(?<![\p{L}\p{M}])`, E = String.raw`(?![\p{L}\p{M}])`;
+  const rules = [];
+  const add = (p, hint, detail, flags='giu') => rules.push([new RegExp(B+'(?:'+p+')'+E,flags), hint, detail]);
+  const S = String.raw;
+  add(S`(?:je|ne|me|te|se)\s+(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|habite|habites|habitons|habitez|habitent|[ée]coute|[ée]coutes|[ée]coutons|[ée]coutez|[ée]coutent|[ée]tudie|[ée]tudies|[ée]tudions|[ée]tudiez|[ée]tudient|ai|as|avais|avait|est|es|arrive|arrives|entre|entres|esp[èe]re|oublie|aide|apprends|appelle|appelles)`, 'Elision (apostrophe)', 'Before a vowel or silent h, use the contracted form of je, ne, me, te or se.');
+  add(S`(?:le|la|de|que)\s+(?:[ée]cole|[ée]l[èe]ve|[ée]tudiant(?:e)?|ami(?:e)?|adresse|ann[ée]e|heure|histoire|homme|enfant|orange|activit[ée]|ordinateur|[âa]ge|anglais|eau)`, 'Elision (apostrophe)', 'Check the short word immediately before the vowel or silent h.');
+  add(S`(?:je\s+suis|tu\s+es|(?:il|elle|on)\s+est|nous\s+sommes|vous\s+[êe]tes|(?:ils|elles)\s+sont)\s+(?:\d{1,3}|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dix[- ]sept|dix[- ]huit|dix[- ]neuf|vingt(?:[- ]et[- ]un|[- ](?:deux|trois|quatre|cinq|six|sept|huit|neuf))?)\s+ans?`, 'Age expression: avoir', 'French uses avoir, rather than être, to express age.');
+  add(S`(?:suis|es|est|sommes|[êe]tes|sont|viens|vient|venons|venez|viennent|venir)\s+(?:du|de la|des)\s+(?:New York|Paris|Londres|Toulouse|Barcelone|Boston|Montréal|Montreal|Madrid|P[ée]kin|Tokyo|Séoul|Seoul)`, 'Geographic preposition', 'For a city without an article, use de to express where someone is from.');
+  add(S`(?:habite|habites|habitons|habitez|habitent|vis|vit|vivons|vivez|vivent|vais|vas|va|allons|allez|vont|aller)\s+(?:a|au|aux|en)\s+(?:New York|Paris|Londres|Toulouse|Barcelone|Boston|Madrid|Tokyo)`, 'City preposition / accent', 'Use à with these city names. Check the grave accent.');
+  add(S`(?:suis|es|est|sommes|[êe]tes|sont|viens|vient|venons|venez|viennent)\s+(?:du|de la|des)\s+(?:France|Chine|Italie|Espagne|Allemagne)`, 'Country of origin', 'These feminine countries normally take de or d’ to express origin.');
+  add(S`(?:j['’]\s*(?:a|as|est|suis|sui)|je\s+(?:ai|a|as|est|suis|sui))\s+(?:faim|soif|chaud|froid|peur|raison|tort)`, 'Expression with avoir', 'Check the verb used to express a physical state or feeling in French.');
+  add(S`(?:je|tu|il|elle|on|nous|vous|ils|elles|j['’])\s*(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|d[ée]teste|d[ée]testes|d[ée]testons|d[ée]testez|d[ée]testent|pr[ée]f[èe]re|pr[ée]f[èe]res|pr[ée]f[ée]rons|pr[ée]f[ée]rez|pr[ée]f[èe]rent)\s+(?:manges|mangeons|mangez|mangent|joues|jouons|jouez|jouent|parles|parlons|parlez|parlent|[ée]coutes|[ée]coutons|[ée]coutez|[ée]coutent|[ée]tudies|[ée]tudions|[ée]tudiez|[ée]tudient|danses|dansons|dansez|dansent|regardes|regardons|regardez|regardent|lis|lit|lisons|lisez|lisent|fais|fait|faisons|faites|font)`, 'Preference + infinitive', 'When expressing a preference for an action, use the infinitive after the preference verb.');
+  add(S`(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|d[ée]teste|d[ée]testes|d[ée]testons|d[ée]testez|d[ée]testent|pr[ée]f[èe]re|pr[ée]f[èe]res)\s+(?:[ée]coute\s+de\s+la\s+musique|joue\s+(?:au|aux|du|de\s+la)\s+\p{L}+|regarde\s+(?:la\s+t[ée]l[ée]|des\s+films)|mange\s+(?:du|de\s+la|des)\s+\p{L}+)`, 'Preference + infinitive', 'Use the infinitive of the second verb when expressing a preference for an action.');
+  add(S`(?:je\s+|j['’]\s*|tu\s+|il\s+|elle\s+|on\s+|nous\s+|vous\s+|ils\s+|elles\s+)(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|d[ée]teste|d[ée]testes|d[ée]testons|d[ée]testez|d[ée]testent|[ée]coute|[ée]coutes|[ée]coutons|[ée]coutez|[ée]coutent|[ée]tudie|[ée]tudies|[ée]tudions|[ée]tudiez|[ée]tudient|habite|habites|habitons|habitez|habitent|parle|parles|parlons|parlez|parlent|suis|es|est|sommes|[êe]tes|sont|ai|as|a|avons|avez|ont|vais|vas|va|allons|allez|vont|mange|manges|mangeons|mangez|mangent|joue|joues|jouons|jouez|jouent|danse|danses|dansons|dansez|dansent|regarde|regardes|regardons|regardez|regardent|travaille|travailles|travaillons|travaillez|travaillent|fais|fait|faisons|faites|font|bois|boit|buvons|buvez|boivent|peux|peut|pouvons|pouvez|peuvent|veux|veut|voulons|voulez|veulent)\s+(?:pas|jamais)`, 'Written negation', 'In standard written French, place ne or n’ before the conjugated verb.');
+  add(S`(?:sa\s+va|ca\s+va|ca\s+ne\s+va|ca\s+fait|ca\s+me\s+pla[îi]t)`, 'Homophone / cedilla', 'Check the spelling of the demonstrative pronoun, including its cedilla.');
+  add(S`(?:a\s+c[ôo]t[ée]\s+de|[àa]\s+cot[ée]\s+de|[àa]\s+c[ôo]te\s+de|a\s+droite\s+de|a\s+gauche\s+de|pres\s+de|jusqu['’]\s*a)`, 'Preposition accent', 'Check the grave or circumflex accent in the location expression.');
+  add(S`(?:de\s+le|de\s+les|[àa]\s+le|[àa]\s+les)\s+(?:cin[ée]ma|parc|restaurant|mus[ée]e|march[ée]|magasin|toilettes|[ée]tats-Unis|lyc[ée]e|coll[èe]ge|cours)`, 'Article contraction', 'Combine the preposition and the definite article where required.');
+  add(S`(?:vous\s+etes|nous\s+etions|j['’]\s*etais|tu\s+etais|(?:il|elle|on)\s+etait|vous\s+etiez|(?:ils|elles)\s+etaient|(?:ai|as|a|avons|avez|ont)\s+ete)`, 'Verb accent: être', 'The written form of être requires an accent here.');
+  add(S`(?:vais|vas|va|allons|allez|vont|veux|veut|voulons|voulez|veulent|peux|peut|pouvons|pouvez|peuvent|dois|doit|devons|devez|doivent|pour|sans)\s+etre`, 'Infinitive accent: être', 'Check the circumflex accent in the infinitive of être.');
+  add(S`(?:vais|vas|va|allons|allez|vont|aller|habite|habites|habitons|habitez|habitent|suis|es|est|sommes|êtes|sont)\s+a\s+(?:l['’]\s*[ée]cole|la\s+maison|la\s+biblioth[èe]que|la\s+gare)`, 'Preposition accent', 'The preposition meaning at or to takes a grave accent.');
+  add(S`(?:le|la|un|une|mon|ma|ton|ta|son|sa)\s+(?:meme|premiere|deuxieme|troisieme|quatrieme)`, 'Adjective accent', 'Check the accent on this adjective or ordinal number.');
+  add(S`(?:tres|deja|apres|bientot|plutot)`, 'Accent / spelling', 'Check the accent on this common adverb.');
+  add(S`(?:ou)\s+(?:habites-tu|habitez-vous|vas-tu|allez-vous|est-ce\s+que\s+(?:tu|vous)\s+(?:habites|habitez|vas|allez))`, 'Question word accent', 'The question word meaning “where” takes a grave accent.');
+  add(S`(?:je\s+appel(?:le|les)|je\s+m\s+appelle|je\s+me\s+appelle|je\s+mapelle|je\s+mappelle|je\s+m['’]\s*apele)`, 'Introducing yourself', 'Review the reflexive pronoun, apostrophe and spelling of s’appeler.');
+  add(S`(?:j['’]\s+suis|je\s+ai|je\s+a|j['’]\s+as|j['’]\s+a|tu\s+est|il\s+es|elle\s+es|nous\s+sommes\s+\d+\s+ans)`, 'Subject and verb', 'Check the subject, apostrophe and conjugation.');
+  // Additional high-confidence determiner agreement, including early units.
+  const fem = 'm[èe]re|s[œo]ur|soeur|fille|famille|maison|chambre|voiture|table|chaise|copine|tante|cousine|mati[èe]re|classe|salle|musique|guitare|pizza|pomme|biblioth[èe]que|pharmacie|gare';
+  const masc = 'p[èe]re|fr[èe]re|gar[çc]on|livre|bureau|stylo|cahier|chien|chat|oncle|cousin|copain|v[ée]lo|cin[ée]ma|restaurant|sport|football|basket|tennis|lyc[ée]e|coll[èe]ge';
+  add(`(?:un|le|mon|ton|son|ce)\\s+(?:${fem})|(?:une|la|ma|ta|sa|cette)\\s+(?:${masc})`, 'Article / possessive agreement', 'Check whether the noun is masculine or feminine. The determiner must agree with it.');
+  add(S`(?:ma|ta|sa)\s+(?:ami|amie|[ée]cole|adresse|activit[ée]|ann[ée]e|heure|histoire)`, 'Possessive before a vowel', 'Before a vowel or silent h, the singular possessive may change form.');
+  add(S`(?:mon|ma|ton|ta|son|sa|un|une|ce|cette)\s+(?:parents|fr[èe]res|sœurs|soeurs|amis|amies|enfants|livres|cahiers|[ée]l[èe]ves|activit[ée]s|mati[èe]res)`, 'Determiner number', 'Check singular versus plural agreement.');
+  // Regular and irregular verb forms: flag only a recognizable competing form
+  // immediately after an explicit subject; don't guess arbitrary words.
+  const verbs = {
+    'être':'suis es est sommes êtes sont', 'avoir':'ai as a avons avez ont', 'aller':'vais vas va allons allez vont',
+    'faire':'fais fais fait faisons faites font', 'venir':'viens viens vient venons venez viennent',
+    'prendre':'prends prends prend prenons prenez prennent', 'pouvoir':'peux peux peut pouvons pouvez peuvent',
+    'vouloir':'veux veux veut voulons voulez veulent', 'devoir':'dois dois doit devons devez doivent',
+    'finir':'finis finis finit finissons finissez finissent', 'choisir':'choisis choisis choisit choisissons choisissez choisissent',
+    'vendre':'vends vends vend vendons vendez vendent', 'attendre':'attends attends attend attendons attendez attendent',
+    'lire':'lis lis lit lisons lisez lisent', 'écrire':'écris écris écrit écrivons écrivez écrivent',
+    'boire':'bois bois boit buvons buvez boivent', 'manger':'mange manges mange mangeons mangez mangent',
+    'commencer':'commence commences commence commençons commencez commencent',
+    'étudier':'étudie étudies étudie étudions étudiez étudient', 'écouter':'écoute écoutes écoute écoutons écoutez écoutent',
+    'aimer':'aime aimes aime aimons aimez aiment', 'adorer':'adore adores adore adorons adorez adorent',
+    'habiter':'habite habites habite habitons habitez habitent', 'jouer':'joue joues joue jouons jouez jouent',
+    'parler':'parle parles parle parlons parlez parlent', 'danser':'danse danses danse dansons dansez dansent',
+    'regarder':'regarde regardes regarde regardons regardez regardent', 'travailler':'travaille travailles travaille travaillons travaillez travaillent',
+    'détester':'déteste détestes déteste détestons détestez détestent', 'préférer':'préfère préfères préfère préférons préférez préfèrent'
+  };
+  const subject = [S`(?:je\s+|j['’]\s*)`,S`tu\s+`,S`(?:il|elle|on)\s+`,S`nous\s+`,S`vous\s+`,S`(?:ils|elles)\s+`];
+  for (const [verb, raw] of Object.entries(verbs)) {
+    const forms = raw.split(' ');
+    forms.forEach((expected,i) => {
+      const bad = [...new Set(forms.filter(f=>f!==expected))];
+      if (bad.length) add(subject[i]+S`(?:(?:ne\s+|n['’]\s*))?`+'(?:'+bad.join('|')+')', 'Conjugation: '+verb, 'Identify the subject and choose the corresponding present-tense ending.');
+    });
+  }
+  function extraFind(value) {
+    const out=[], seen=new Set();
+    const put = (start, excerpt, hint, detail) => {
+      const key=start+'|'+excerpt.length+'|'+hint;
+      if (!seen.has(key)) {seen.add(key);out.push({excerpt,hint,detail,start,end:start+excerpt.length});}
+    };
+    for(const m of value.matchAll(/[\p{L}\p{M}]+/gu)) {
+      const raw=m[0], w=lower(raw), variants=accents.get(fold(w));
+      if (/\b(?:m['’]appelle|s['’]appelle|prénom est)\s*$/iu.test(value.slice(Math.max(0,m.index-40),m.index))) continue;
+      if(variants && !variants.has(w)) put(m.index,raw,'Accent / spelling','Check the accent, cedilla or ligature in this word. Use your French accent keyboard and vocabulary toolkit.');
+      else if(typos.has(w)) put(m.index,raw,'Common spelling error','Check the letters and silent endings of this familiar French word.');
+    }
+    for (const [re,hint,detail] of rules) for (const m of value.matchAll(re)) {
+      put(m.index,m[0],hint,detail);
+    }
+    return out.sort((a,b)=>a.start-b.start||a.end-b.end);
+  }
+  if(typeof module==='object' && module.exports) {module.exports={extraFind,accentKeys:accents.size,ruleCount:rules.length};return;}
+  if(typeof grammarFind!=='function' || typeof scanGrammar!=='function') {console.warn('French feedback extension: original Writing Lab functions were not found.');return;}
+  const baseFind=grammarFind;
+  grammarFind=function(lang,value){
+    const old=baseFind.apply(this,arguments);
+    if(lang!=='French')return old;
+    const extra=extraFind(value);
+    const merged=[...old];
+    for(const m of extra){
+      // Keep the original pedagogical hint for the exact same span/category.
+      const same=merged.some(n=>n.start===m.start&&n.end===m.end&&(
+        n.hint===m.hint || /accent|spelling/i.test(n.hint)&&/accent|spelling/i.test(m.hint) || /elision/i.test(n.hint)&&/elision/i.test(m.hint) || /age expression|expressing age/i.test(n.hint)&&/age expression/i.test(m.hint)));
+      if(!same && !merged.some(n=>n.start===m.start&&n.end===m.end&&m.hint==='Subject and verb'&&/^Conjugation:/i.test(n.hint)))merged.push(m);
+    }
+    return merged.sort((a,b)=>a.start-b.start||a.end-b.end);
+  };
+})();
+
+</script>
+</body></html>
