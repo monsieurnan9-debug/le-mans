@@ -346,7 +346,7 @@ function frenchCurriculumRules(unit){
   add(String.raw`(?:un|une)\s+(?:parents|frères|sœurs|amis|amies|livres|élèves|cahiers|chambres|maisons)`,'Indefinite article number','Use a plural article with a plural noun.');
  }
  if(stage>=3){
-  for(const r of frExtra)if(['Possessive agreement','Article agreement','Number agreement','Adjective agreement','Plural adjective agreement'].includes(r[1]))rules.push(r);
+  for(const r of frExtra)if(['Possessive agreement','Article agreement','Number agreement'].includes(r[1]))rules.push(r);
   add(String.raw`(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|déteste|détestes|détestons|détestez|détestent|préfère|préfères|préférons|préférez|préfèrent)\s+(?:un|une|des|du|de la|de l['’])\s*(?:musique|sport|football|maths|sciences|français|anglais|chocolat|pizza|pain|fromage|légumes|pommes)`,'Articles with preferences','For a general preference, use a definite article. An indefinite article can be correct for a specific item.');
   add(String.raw`(?:le|la)\s+(?:école|ami|amie|adresse|année|heure|histoire|homme|enfant|orange|activité|ordinateur|âge|étudiant|étudiante|anglais)`,'Definite article elision','Use l’ before a vowel or silent h.');
  }
@@ -504,12 +504,48 @@ function learnerDetail45(lang,hint,excerpt,detail){
 }
 function patternStats45(){const map=new Map();for(const r of grammarLedger().records){const k=r.hint;const x=map.get(k)||{hint:k,total:0,open:0,cleared:0,example:r.excerpt,detail:r.detail};x.total++;x[r.active?'open':'cleared']++;map.set(k,x);}return [...map.values()].sort((a,b)=>b.total-a.total||a.hint.localeCompare(b.hint));}
 
+// Expanded French adjective agreement: token-based, curriculum-gated.
+const frAdj46 = new Map();
+const frNoun46 = new Map();
+for(const [g,list] of [[0,male+'|appartement|hôtel|cinéma|parc|magasin|marché|village|quartier|monument|bâtiment|plat|menu|dessert|sandwich|aliment|fruit|légume|animal|étudiant|serveur|enfant|exercice|endroit|lieu|voyage|train|bus|soleil|temps|hôpital'],[1,female+'|étudiante|serveuse|gare|route|rue|plage|montagne|forêt|rivière|bibliothèque|université|boutique|cuisine|nourriture|boisson|glace|crêpe|entrée|addition|vacance|fleur|image|hôtel de ville']])for(const n of list.toLowerCase().split('|')){frNoun46.set(n,{g,p:false});if(!/[sxz]$/.test(n))frNoun46.set(n+'s',{g,p:true});}
+for(const [n,g] of [['parents',0],['enfants',0],['animaux',0],['travaux',0],['chevaux',0],['journaux',0],['yeux',0],['vacances',1],['gens',0]])frNoun46.set(n,{g,p:true});
+function frAddAdj46(m,f=m+'e',mp=m+'s',fp=f+'s',position='',vowel=''){const a={forms:[m,f,mp,fp],position,vowel};for(const x of [...a.forms,vowel].filter(Boolean))frAdj46.set(x,a);}
+for(const m of 'connu inconnu grand petit rond blond brun content fatigué occupé intéressé étonné amusé préféré fermé ouvert froid chaud mauvais joli intelligent lent fort haut court longuement'.split(' ').filter(x=>x!=='longuement'))frAddAdj46(m,m+'e',/[sx]$/.test(m)?m:m+'s',m+'es',['grand','petit','mauvais','joli'].includes(m)?'before':'');
+for(const m of 'populaire sympathique magnifique formidable agréable célèbre célèbre facile difficile rapide calme moderne jeune drôle triste rouge jaune rose orange utile possible confortable incroyable propre sale riche pauvre agréable extraordinaire touristique historique pratique écologique classique fantastique'.split(' '))frAddAdj46(m,m,m==='orange'?m:m+'s',m==='orange'?m:m+'s',m==='jeune'?'before':['rouge','jaune','rose','orange','touristique','historique','écologique'].includes(m)?'after':'');
+for(const [m,f,mp,fp,pos,v] of [ ['beau','belle','beaux','belles','before','bel'],['nouveau','nouvelle','nouveaux','nouvelles','before','nouvel'],['vieux','vieille','vieux','vieilles','before','vieil'],['bon','bonne','bons','bonnes','before'],['gros','grosse','gros','grosses','before'],['premier','première','premiers','premières','before'],['deuxième','deuxième','deuxièmes','deuxièmes','before'],['gentil','gentille','gentils','gentilles'],['sportif','sportive','sportifs','sportives'],['actif','active','actifs','actives'],['heureux','heureuse','heureux','heureuses'],['sérieux','sérieuse','sérieux','sérieuses'],['délicieux','délicieuse','délicieux','délicieuses'],['merveilleux','merveilleuse','merveilleux','merveilleuses'],['exceptionnel','exceptionnelle','exceptionnels','exceptionnelles'],['professionnel','professionnelle','professionnels','professionnelles'],['cher','chère','chers','chères'],['long','longue','longs','longues'],['blanc','blanche','blancs','blanches','after'],['vert','verte','verts','vertes','after'],['bleu','bleue','bleus','bleues','after'],['noir','noire','noirs','noires','after'],['français','française','français','françaises','after'],['anglais','anglaise','anglais','anglaises','after'],['américain','américaine','américains','américaines','after'],['chinois','chinoise','chinois','chinoises','after'],['japonais','japonaise','japonais','japonaises','after'],['coréen','coréenne','coréens','coréennes','after'],['espagnol','espagnole','espagnols','espagnoles','after'],['italien','italienne','italiens','italiennes','after'],['canadien','canadienne','canadiens','canadiennes','after'],['intéressant','intéressante','intéressants','intéressantes'],['excellent','excellente','excellents','excellentes'],['meilleur','meilleure','meilleurs','meilleures'],['seul','seule','seuls','seules'],['cher','chère','chers','chères'],['frais','fraîche','frais','fraîches'],['sec','sèche','secs','sèches'],['doux','douce','doux','douces'],['public','publique','publics','publiques'],['national','nationale','nationaux','nationales','after'],['original','originale','originaux','originales'],['local','locale','locaux','locales'],['normal','normale','normaux','normales'],['spécial','spéciale','spéciaux','spéciales']])frAddAdj46(m,f,mp,fp,pos,v);
+function frenchAdjectives46(value){
+ const out=[], tokens=[...value.matchAll(/\p{L}+(?:[-’']\p{L}+)*/gu)].map(m=>({w:m[0].toLowerCase(),raw:m[0],start:m.index,end:m.index+m[0].length}));
+ const adjacent=(i,j)=>i>=0&&j<tokens.length&&/^\s*$/.test(value.slice(tokens[i].end,tokens[j].start));
+ const adv=new Set('bien très assez vraiment trop tellement particulièrement plutôt extrêmement relativement vraiment fort peu plus moins aussi encore presque vraiment super'.split(' '));
+ const det=/^(?:un|une|le|la|les|des|du|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leur|leurs|ce|cet|cette|ces|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)$/;
+ const pluralDet=/^(?:les|des|mes|tes|ses|nos|vos|leurs|ces|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)$/;
+ const cop=/^(?:est|sont|était|étaient|sera|seront|semble|semblent|reste|restent|devient|deviennent)$/;
+ const skip=(i)=>{while(i<tokens.length&&adjacent(i-1,i)){if(adv.has(tokens[i].w)){i++;continue;}if(tokens[i].w==='un'&&tokens[i+1]?.w==='peu'&&adjacent(i,i+1)){i+=2;continue;}break;}return i;};
+ const seen=new Set();
+ function flag(t,h,d){const key=t.start+'|'+h;if(seen.has(key))return;seen.add(key);out.push({excerpt:t.raw,hint:h,detail:d,start:t.start,end:t.end});}
+ function check(i,n,info,where,allowPlacement=true){if(!tokens[i])return;const t=tokens[i],a=frAdj46.get(t.w);if(!a)return;let expected=a.forms[(info.p?2:0)+info.g];if(where==='before'&&!info.g&&!info.p&&a.vowel&&/^[aeiouyàâäéèêëîïôöùûüœ]|^hôtel|^homme|^hôpital|^histoire|^heure/i.test(n))expected=a.vowel;
+ if(t.w!==expected)flag(t,'Adjective agreement',`Check the ending: ${n} is ${info.g?'feminine':'masculine'} ${info.p?'plural':'singular'}. Try ${where==='before'?expected+' '+n:n+' '+expected}. Examples: ${a.forms[0]} (masculine), ${a.forms[1]} (feminine), ${a.forms[2]} / ${a.forms[3]} (plural).`);
+ if(allowPlacement&&((where==='after'&&a.position==='before')||(where==='before'&&a.position==='after')))flag(t,'Adjective placement (BANGS)',`Check where this describing word goes. It usually comes ${a.position} the noun. Try ${a.position==='before'?expected+' '+n:n+' '+expected}. Example: une petite maison; une voiture rouge. Some word orders are possible for emphasis or a different meaning.`);
+ }
+ function chain(i,n,info,where){let j=skip(i);if(!adjacent(j-1,j)||!frAdj46.has(tokens[j]?.w))return;check(j,n,info,where,j===i);while(tokens[j+1]?.w==='et'&&adjacent(j,j+1)){let k=skip(j+2);if(!adjacent(k-1,k)||!frAdj46.has(tokens[k]?.w))break;check(k,n,info,where,false);j=k;}}
+ for(let i=0;i<tokens.length;i++){
+  const t=tokens[i], raw=t.w.replace(/^(?:l|d)['’]/,'');let info=frNoun46.get(raw);const prev=tokens[i-1];
+  if(info){info={...info};let d=i-1;if(prev&&frAdj46.has(prev.w)&&adjacent(i-1,i))d--;const hasDet=d>=0&&det.test(tokens[d].w)&&adjacent(d,d+1);if(hasDet&&pluralDet.test(tokens[d].w)&&/[sx]$/.test(raw))info.p=true;
+   if(hasDet&&d<i-1)check(i-1,raw,info,'before');
+   if(hasDet||/^[ld]['’]/.test(t.w)){chain(i+1,raw,info,'after');if(cop.test(tokens[i+1]?.w)&&adjacent(i,i+1))chain(i+2,raw,info,'predicate');}
+  }
+  if(/^(il|elle|ils|elles)$/.test(t.w)&&cop.test(tokens[i+1]?.w)&&adjacent(i,i+1))chain(i+2,t.w,{g:t.w.startsWith('elle')?1:0,p:t.w.endsWith('s')},'predicate');
+ }
+ return out;
+}
+
 function grammarFind(lang,value){
  const rules=lang==='French'?currentFrenchRules():lang==='Spanish'?currentSpanishRules44():grammarRules[lang]||[], all=[], seen=new Set();
  for(const [re,hint,detail] of rules)for(const m of value.matchAll(re)){
   const key=m.index+'|'+m[0].length+'|'+hint;if(seen.has(key))continue;seen.add(key);
   all.push({excerpt:m[0],hint,detail:learnerDetail45(lang,hint,m[0],detail||hint),start:m.index,end:m.index+m[0].length});
  }
+ if(lang==='French'&&((['fr3','fr4','fr5','fr6','frb2u4'].includes($('unit').value)||$('unit').value==='custom')))all.push(...frenchAdjectives46(value));
  return all.sort((a,b)=>a.start-b.start||a.end-b.end);
 }
 function selectedHints(matches){const chosen=[];for(const m of matches){const last=chosen[chosen.length-1];if(last&&m.start<last.end){const oldEnd=last.end;last.end=Math.max(last.end,m.end);if(m.end>oldEnd)last.excerpt+=m.excerpt.slice(oldEnd-m.start);const note=m.excerpt+': '+m.detail;if(!last.notes.includes(note)){last.notes.push(note);last.detail=last.notes.join('\n\n');}if(!last.concepts.includes(m.hint)){last.concepts.push(m.hint);last.hint=last.concepts.join(' · ');}}else chosen.push({...m,concepts:[m.hint],notes:[m.excerpt+': '+m.detail]});}return chosen;}
