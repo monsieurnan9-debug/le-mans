@@ -106,7 +106,7 @@ ids.forEach(id=>$(id).addEventListener('input',()=>{if(['lang','level','unit','a
 const grammarRules={
  French:[
  [/\bne\s+(?:aime|aimes|aimons|aimez|aiment|adore|adores|habite|habites|écoute|écoutes|étudie|étudies|ai|as|a|avons|avez|ont|est|es|insiste)\b/giu,'Check elision: does ne need an apostrophe before this verb?'],
- [/\b(?:ma|ta|sa|mon|ton|son|la|une)\s+(?:mère|mere|sœur|soeur|tante|cousine|fille|femme|copine|grand-mère)\s+est\s+(?:intelligent|grand|petit|gentil|sportif|actif|heureux|sérieux|content|fatigué|occupé|français|américain|chinois|japonais|coréen|espagnol|beau|bon|nouveau|vieux|seul)(?![\p{L}])/giu,'Check whether the adjective agrees with the feminine subject.'],
+ [/\b(?:ma|ta|sa|mon|ton|son|la|une)\s+(?:salle|matière|gare|banque|pharmacie|mère|mere|sœur|soeur|tante|cousine|fille|femme|copine|grand-mère)\s+est\s+(?:intelligent|grand|petit|gentil|sportif|actif|heureux|sérieux|content|fatigué|occupé|français|américain|chinois|japonais|coréen|espagnol|beau|bon|nouveau|vieux|seul)(?![\p{L}])/giu,'Check whether the adjective agrees with the feminine subject.'],
  [/\b(?:mon|ton|son)\s+(?:mere|grand-mere)\b/giu,'Check the gender of the noun and the possessive adjective.'],
 
  [/\b(?:mon|ton|son)\s+(?:mère|soeur|sœur|grand-mère|tante|cousine|fille|femme|famille|maison|chambre|voiture|table|chaise|copine)\b/giu,'Check the gender of the noun and the possessive adjective.'],
@@ -152,9 +152,9 @@ function grammarLanguage(selected,text){return selected;}
 const frExtra=[];
 const addFR=(pattern,hint,detail)=>frExtra.push([new RegExp(pattern,'giu'),hint,detail]);
 const L=String.raw`(?<![\p{L}])`, R=String.raw`(?![\p{L}])`;
-const female='mère|mere|sœur|soeur|tante|cousine|fille|femme|famille|maison|chambre|voiture|table|chaise|copine|personne|école|amie|adresse|activité|année|heure|ville|pizza|salade|pomme|banane|orange|soupe|tomate|carotte|robe|jupe|musique|France|Amérique|question|réponse|classe|leçon|journée|semaine|fête|photo|chose|langue|vacance|histoire';
+const female='salle|matière|gare|banque|pharmacie|mère|mere|sœur|soeur|tante|cousine|fille|femme|famille|maison|chambre|voiture|table|chaise|copine|personne|école|amie|adresse|activité|année|heure|ville|pizza|salade|pomme|banane|orange|soupe|tomate|carotte|robe|jupe|musique|France|Amérique|question|réponse|classe|leçon|journée|semaine|fête|photo|chose|langue|vacance|histoire';
 const male='père|pere|frère|frere|oncle|cousin|fils|mari|garçon|chien|chat|livre|bureau|copain|ami|stylo|cahier|professeur|vélo|sport|football|basket|tennis|pain|fromage|poisson|poulet|riz|restaurant|repas|déjeuner|dîner|petit-déjeuner|film|cours|jour|mois|pays|âge|nom|prénom|français|ordinateur|problème|musée|jardin|travail|ami';
-const fCon='mère|mere|sœur|soeur|tante|cousine|fille|femme|famille|maison|chambre|voiture|table|chaise|copine|personne|ville|pizza|salade|pomme|banane|soupe|tomate|carotte|robe|jupe|musique|France|question|réponse|classe|leçon|journée|semaine|fête|photo|chose|langue';
+const fCon='salle|matière|gare|banque|pharmacie|mère|mere|sœur|soeur|tante|cousine|fille|femme|famille|maison|chambre|voiture|table|chaise|copine|personne|ville|pizza|salade|pomme|banane|soupe|tomate|carotte|robe|jupe|musique|France|question|réponse|classe|leçon|journée|semaine|fête|photo|chose|langue';
 const vowelFemale='école|amie|adresse|activité|année|heure|orange|Amérique|histoire';
 addFR(L+`(?:mon|ton|son)\\s+(?:${fCon})`+R,'Possessive agreement','A possessive adjective agrees with the noun possessed, not the owner. Before a feminine noun starting with a consonant, use the feminine series; before a vowel or silent h, use the vowel-friendly series.');
 addFR(L+`(?:ma|ta|sa)\\s+(?:${male}|${vowelFemale})`+R,'Possessive agreement','Choose the possessive according to noun gender and number. Feminine nouns beginning with a vowel or silent h use the vowel-friendly singular form.');
@@ -321,8 +321,78 @@ addFR(L+`(?:à côté|en face|à droite|à gauche)\s+(?:le|la|les)\s+(?:musée|g
 addFR(L+`(?:je|tu|il|elle|on|nous|vous|ils|elles|j['’])\s*(?:n['’]|ne\s+)(?:mange|manges|mangeons|mangez|mangent|bois|boit|buvons|buvez|boivent|prends|prend|prenons|prenez|prennent)\s+(?:jamais|plus)\s+(?:du|de la|des|de l['’])\s*(?:pain|riz|soupe|légumes|eau|fromage|poulet)`+R,'Extended negation and articles','With ordinary negative expressions such as ne…jamais and ne…plus, partitive articles normally become de or d’.');
 addFR(L+`(?:je suis|tu es|il est|elle est|nous sommes|vous êtes|ils sont|elles sont)\s+(?:mangé|visité|acheté|joué|regardé|écouté|parlé|pris)`+R,'Passé composé auxiliary','For an ordinary active past action, review which auxiliary this verb takes.');
 
+// Curriculum-specific French feedback (local, finite vocabulary; no automatic grading).
+function frenchCurriculumRules(unit){
+ const stage=({fr0:0,fr1:1,fr2:2,fr3:3,fr4:4,fr5:5,fr6:6,frb2u4:7})[unit]??0;
+ const rules=[], add=(p,h,d)=>rules.push([new RegExp(L+'(?:'+p+')'+R,'giu'),h,d]);
+ const space=String.raw`\s+`, neg=String.raw`(?:(?:ne\s+|n['’]\s*))?`;
+ const subj=[String.raw`(?:je\s+|j['’]\s*)`, 'tu'+space,'(?:il|elle|on)'+space,'nous'+space,'vous'+space,'(?:ils|elles)'+space];
+ const verbs=Object.entries(frMore).filter(([v])=>v==='être'?stage>=1:v==='avoir'||v.endsWith('er')&&v!=='aller'?stage>=2:v==='aller'?stage>=4:v==='faire'?stage>=5:false);
+ for(const [v,forms] of verbs)for(let i=0;i<6;i++){
+  const wrong=new Set([...forms.filter(f=>f!==forms[i]),v,...(frTypos[v]||[]),...(unaccent(forms[i])!==forms[i]?[unaccent(forms[i])]:[])]);
+  wrong.delete(forms[i]);
+  if(v==='avoir'&&i===0)wrong.delete('a'); // handled separately below
+  if(v==='être'&&i===3)wrong.add('etes');
+  if(v==='avoir'&&i===0)wrong.delete('as');
+  if(v==='être'&&i===0)wrong.add('sui');
+  add(subj[i]+neg+'(?:'+[...wrong].join('|')+')','Conjugation: '+v,'Check the subject and the present-tense form of '+v+'. Pay attention to accents and silent endings.');
+ }
+ if(stage>=2){
+  add(String.raw`j['’]\s*a\b`,'Conjugation: avoir','Check the first-person singular of avoir.');
+  add(`(?:un\\s+(?:${female})|une\\s+(?:${male}))`,'Indefinite article agreement','Choose un or une according to the noun’s gender.');
+  add(String.raw`des\s+(?:père|mère|frère|sœur|maison|chambre|livre|stylo|salle|cahier|élève)`,'Indefinite article number','Des introduces a plural noun. Check its ending.');
+  add(String.raw`(?:un|une)\s+(?:parents|frères|sœurs|amis|amies|livres|élèves|cahiers|chambres|maisons)`,'Indefinite article number','Use a plural article with a plural noun.');
+ }
+ if(stage>=3){
+  for(const r of frExtra)if(['Possessive agreement','Article agreement','Number agreement','Adjective agreement','Plural adjective agreement'].includes(r[1]))rules.push(r);
+  add(String.raw`(?:aime|aimes|aimons|aimez|aiment|adore|adores|adorons|adorez|adorent|déteste|détestes|détestons|détestez|détestent|préfère|préfères|préférons|préférez|préfèrent)\s+(?:un|une|des|du|de la|de l['’])\s*(?:musique|sport|football|maths|sciences|français|anglais|chocolat|pizza|pain|fromage|légumes|pommes)`,'Articles with preferences','For a general preference, use a definite article. An indefinite article can be correct for a specific item.');
+  add(String.raw`(?:le|la)\s+(?:école|ami|amie|adresse|année|heure|histoire|homme|enfant|orange|activité|ordinateur|âge|étudiant|étudiante|anglais)`,'Definite article elision','Use l’ before a vowel or silent h.');
+ }
+ if(stage>=4){
+  add(`(?:du\\s+(?:${fCon})|de la\\s+(?:${male}))`,'Partitive article agreement','Choose du, de la or de l’ according to gender and initial sound.');
+  add(String.raw`(?:du|de la)\s+(?:eau|huile|orange)`,'Partitive elision','Use de l’ before a vowel or silent h.');
+  const finite=[...new Set(Object.values(frMore).flat())];
+  add(String.raw`(?:vais|vas|va|allons|allez|vont)\s+(?:`+finite.join('|')+')','Futur proche','After aller, use the infinitive of the action verb.');
+  add(String.raw`(?:ne\s+|n['’]\s*)\p{L}+\s+(?:pa|paz|pàs|pass|jamai|jamis|jamais+s|plu|personne+s|rienn)`,'Negation spelling','Check the spelling of pas, jamais, plus, personne or rien.');
+  add(String.raw`(?:je|tu|il|elle|on|nous|vous|ils|elles|j['’])\s*(?:`+finite.join('|')+String.raw`)\s+(?:pas|jamais|rien)(?=\s|[.!?,;]|$)`,'Written negation','Check whether ne or n’ is missing. In formal writing, use both parts of the negation.');
+  add(String.raw`(?:ne\s+|n['’]\s*)(?:mange\w*|bois|boit|buvons|buvez|boivent|prends?|prenons|prenez|prennent|ai|as|a|avons|avez|ont|achète\w*)\s+(?:pas|jamais|plus)\s+(?:un|une|des|du|de la|de l['’])\s*\p{L}+`,'Negation and articles','Indefinite and partitive articles usually become de or d’ after negation, except in contrastive contexts.');
+  for(const r of frExtra)if(r[1]==='Elision (apostrophe)')rules.push(r);
+ }
+ if(stage>=5){
+  add(String.raw`(?:à le|à les|de le|de les)\s+\p{L}+`,'Article contraction','Combine à/de with le or les when they are articles, not object pronouns.');
+  const instrumentM='piano|violon|tambour|saxophone',instrumentF='guitare|flûte|trompette|clarinette|batterie';
+  add(`jou(?:e|es|ons|ez|ent|er)\\s+(?:(?:au|à la|le|la|un|une)\\s+(?:${instrumentM}|${instrumentF})|du\\s+(?:${instrumentF})|de la\\s+(?:${instrumentM}))`,'Jouer de + instrument','Use jouer du, de la, de l’ or des with musical instruments.');
+  add(String.raw`jou(?:e|es|ons|ez|ent|er)\s+(?:du|de la|le|la)\s+(?:football|basket|tennis|volley|rugby|pétanque)`,'Jouer à + sport','Use jouer au, à la, à l’ or aux for sports and games.');
+  add(String.raw`(?:fais|fait|faisons|faites|font|faire)\s+(?:au|le|du)\s+(?:natation|danse|gymnastique)|(?:fais|fait|faisons|faites|font|faire)\s+(?:de la|au|le)\s+(?:sport|vélo|ski|judo|football)`,'Faire de + activity','Use faire du, de la, de l’ or des for activities.');
+  add(String.raw`(?:à|au|aux)\s+(?:France|Chine|Italie|Espagne|Allemagne|Canada|Japon|Portugal|Mexique)` .replace('|Canada|Japon|Portugal|Mexique',''),'Geographic prepositions','Use en with feminine countries.');
+  add(String.raw`(?:à|en|aux)\s+(?:Canada|Japon|Portugal|Mexique|Brésil)`,'Geographic prepositions','Use au with these masculine countries.');
+  add(String.raw`(?:à|en|au)\s+(?:États-Unis|Etats-Unis|Pays-Bas)|(?:en|au|aux)\s+(?:New York|Paris|Londres|Toulouse|Barcelone)`,'Geographic prepositions','Use aux with plural countries and à with these cities.');
+ }
+ if(stage>=6){
+  add(String.raw`(?:à côté|en face|à droite|à gauche|près|loin)\s+(?:le|la|les|un|une|des|du)\b` .replace('|du',''),'Location expressions','These expressions require de: de la, du, des or de l’ as appropriate.');
+  add(String.raw`(?:a côté|à coté|en fasse|a droite|a gauche|pres de)`,'Location spelling','Check the spelling and accents of the location expression.');
+ }
+ if(stage>=7){
+  const av='ai|as|a|avons|avez|ont', et='suis|es|est|sommes|êtes|sont';
+  add(`(?:${av})\\s+(?:allé|arrivé|venu|parti|resté|devenu|né|mort|revenu)(?:e?s?)`,'Passé composé auxiliary','These verbs normally take être in the passé composé.');
+  // Restrict to explicit active subjects and objects to avoid flagging valid passives.
+  add(`(?:je|tu|nous|vous)\\s+(?:${et})\\s+(?:mangé|joué|parlé|dormi|couru|bu|ri)`,'Passé composé auxiliary','These ordinary active verbs use avoir.');
+  const pp='allé|arrivé|parti|venu|resté|entré|sorti|retourné|tombé|monté|descendu|rentré|revenu|devenu|né|mort';
+  add(`elle\\s+est\\s+(?:${pp})s?`,'Past participle agreement','With être, a feminine singular subject requires feminine singular agreement.');
+  add(`il\\s+est\\s+(?:${pp})(?:e|es|s)`,'Past participle agreement','With être, a masculine singular subject requires masculine singular agreement.');
+  add(`elles\\s+sont\\s+(?:${pp})(?:e|s)?`,'Past participle agreement','With être, a feminine plural subject requires feminine plural agreement.');
+  add(`ils\\s+sont\\s+(?:${pp})(?:e|es)?`,'Past participle agreement','With être, a masculine plural subject requires masculine plural agreement.');
+  add(String.raw`(?:plus|moins|aussi)\s+(?:grand|petit|rapide|lent|intelligent|intéressant|cher|facile|difficile)(?:e?s?)\s+(?:de|comme)\s+(?:moi|toi|lui|elle|nous|vous|eux|mon|ma|ton|ta)`,'Comparative','Use plus/moins/aussi + adjective + que when comparing two entities.');
+  add(String.raw`(?:plus bon|plus bonne|plus bons|plus bonnes|plus mieux|aussi mieux|le plus meilleur|la plus meilleure|les plus meilleurs|les plus meilleures)`,'Comparative / superlative','Check the irregular comparison forms meilleur and mieux. Avoid doubling comparison markers.');
+  add(String.raw`(?:la\s+plus\s+(?:grand|petit|intelligent|cher)|le\s+plus\s+(?:grande|petite|intelligente|chère))`,'Superlative agreement','The article and adjective agree with the noun being described.');
+ }
+ return rules;
+}
+const frenchRuleCache=new Map();
+function currentFrenchRules(){const u=$('unit').value;if(!frenchRuleCache.has(u))frenchRuleCache.set(u,frenchCurriculumRules(u));return frenchRuleCache.get(u);}
+
 function grammarFind(lang,value){
- const rules=lang==='French'?frExtra:grammarRules[lang]||[], all=[], seen=new Set();
+ const rules=lang==='French'?currentFrenchRules():grammarRules[lang]||[], all=[], seen=new Set();
  for(const [re,hint,detail] of rules)for(const m of value.matchAll(re)){
   const key=m.index+'|'+m[0].length+'|'+hint;if(seen.has(key))continue;seen.add(key);
   all.push({excerpt:m[0],hint,detail:detail||hint,start:m.index,end:m.index+m[0].length});
